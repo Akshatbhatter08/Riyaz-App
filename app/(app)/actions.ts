@@ -2,13 +2,9 @@
 
 import { createAdminClient } from "@/lib/supabase/admin"
 import { revalidatePath } from "next/cache"
+import { getTodayIST, addDays, isBeforeOrEqual } from "@/lib/date-utils"
 
 const TIMEZONE = "Asia/Kolkata"
-
-/** Returns today's date as YYYY-MM-DD in IST */
-function getTodayIST(): string {
-  return new Date().toLocaleDateString("en-CA", { timeZone: TIMEZONE })
-}
 
 /** Mark all past pending days as missed (idempotent — safe to call from cron + page load) */
 export async function markMissedDays() {
@@ -206,14 +202,8 @@ export async function getWeekPageData(): Promise<WeekPageData> {
   }
 
   // Determine if the week is still active (today within its 7-day range)
-  const startDate = new Date(weekData.start_date + "T00:00:00+05:30")
-  const endDate = new Date(startDate)
-  endDate.setDate(endDate.getDate() + 6)
-  const todayDate = new Date(today + "T00:00:00+05:30")
-  const isActive = todayDate <= endDate
-  const endDateStr = endDate.toLocaleDateString("en-CA", {
-    timeZone: TIMEZONE,
-  })
+  const endDateStr = addDays(weekData.start_date, 6)
+  const isActive = isBeforeOrEqual(today, endDateStr)
 
   // Fetch this week's days
   const { data: daysData } = await supabase
@@ -279,10 +269,8 @@ export async function createWeek(poolAmount: number) {
     .maybeSingle()
 
   if (existing) {
-    const existingStart = new Date(existing.start_date + "T00:00:00+05:30")
-    const existingEnd = new Date(existingStart)
-    existingEnd.setDate(existingEnd.getDate() + 6)
-    if (new Date(today + "T00:00:00+05:30") <= existingEnd) {
+    const existingEndStr = addDays(existing.start_date, 6)
+    if (isBeforeOrEqual(today, existingEndStr)) {
       return { error: "A week is already active — finish it first" }
     }
   }
@@ -309,18 +297,11 @@ export async function createWeek(poolAmount: number) {
   const lastFraction =
     Math.round((poolAmount - 6 * normalFraction) * 100) / 100
 
-  // Generate 7 consecutive dates correctly by working in strict UTC space
-  // to avoid any server-local timezone or daylight saving shifts.
-  const [year, month, date] = today.split("-").map(Number)
-  const startUTC = new Date(Date.UTC(year, month - 1, date))
-
   const dayRows = []
   for (let i = 0; i < 7; i++) {
-    const d = new Date(startUTC)
-    d.setUTCDate(d.getUTCDate() + i)
     dayRows.push({
       week_id: weekRow.id,
-      date: d.toISOString().split("T")[0], // Exact YYYY-MM-DD
+      date: addDays(today, i),
       daily_fraction: i < 6 ? normalFraction : lastFraction,
     })
   }

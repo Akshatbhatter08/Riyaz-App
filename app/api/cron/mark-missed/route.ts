@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/admin"
-
-const TIMEZONE = "Asia/Kolkata"
+import { getTodayIST } from "@/lib/date-utils"
 
 /**
  * Vercel Cron handler — runs daily at midnight IST.
@@ -19,9 +18,7 @@ export async function GET(request: Request) {
   }
 
   const supabase = createAdminClient()
-  const today = new Date().toLocaleDateString("en-CA", {
-    timeZone: TIMEZONE,
-  })
+  const today = getTodayIST()
 
   const { data, error } = await supabase
     .from("days")

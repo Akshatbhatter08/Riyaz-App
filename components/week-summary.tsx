@@ -78,7 +78,8 @@ export function WeekSummary({
               weekday: "short",
               timeZone: "Asia/Kolkata",
             })
-            const dayNum = d.getDate()
+            // Extract the day directly from YYYY-MM-DD to avoid timezone bugs
+            const dayNum = parseInt(day.date.split("-")[2], 10)
 
             const bgColor =
               day.status === "complete"
